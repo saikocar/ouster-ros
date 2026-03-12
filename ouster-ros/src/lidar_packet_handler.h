@@ -355,8 +355,8 @@ class LidarPacketHandler {
 
    private:
     std::unique_ptr<ouster::ScanBatcher> scan_batcher;
-    const int LIDAR_SCAN_COUNT = 10;
-    const float THROTTLE_PERCENT = 0.7f;
+    const int LIDAR_SCAN_COUNT = 20;
+    const float THROTTLE_PERCENT = 0.8f;
     LockFreeRingBuffer ring_buffer;
     std::mutex ring_buffer_mutex;
     std::vector<std::unique_ptr<ouster::LidarScan>> lidar_scans;
