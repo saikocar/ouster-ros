@@ -56,6 +56,20 @@ XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
                     const std::vector<double>& altitude_angles_deg);
 
 /**
+ * Overload with lidar_frame_azimuth_offset support (FW 3.2+ multi-sensor sync).
+ *
+ * @param[in] azimuth_offset_rad The lidar frame azimuth offset in radians.
+ *                               This compensates for shifted scan start position.
+ */
+OUSTER_API_FUNCTION
+XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
+                    const mat4d& beam_to_lidar_transform,
+                    const mat4d& transform,
+                    const std::vector<double>& azimuth_angles_deg,
+                    const std::vector<double>& altitude_angles_deg,
+                    double azimuth_offset_rad);
+
+/**
  * Convenient overload that uses parameters from the supplied SensorInfo.
  * Projections to XYZ made with this XYZLut will be in the sensor coordinate
  * frame defined in the sensor documentation unless use_extrinics is true.
