@@ -2,16 +2,19 @@
 #include "ouster/xyzlut.h"
 
 #include "ouster/lidar_scan.h"
+#include "ouster/types.h"
 
 namespace ouster {
 namespace sdk {
 namespace core {
 
-XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
+// Internal helper function with azimuth offset support
+static XYZLut make_xyz_lut_impl(size_t w, size_t h, double range_unit,
                     const mat4d& beam_to_lidar_transform,
                     const mat4d& transform,
                     const std::vector<double>& azimuth_angles_deg,
-                    const std::vector<double>& altitude_angles_deg) {
+                    const std::vector<double>& altitude_angles_deg,
+                    double azimuth_offset_rad) {
     if (w <= 0 || h <= 0) {
         throw std::invalid_argument("lut dimensions must be greater than zero");
     }
@@ -40,10 +43,11 @@ XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
         const double azimuth_radians = M_PI * 2.0 / w;
 
         // populate angles for each pixel
+        // Apply lidar_frame_azimuth_offset to compensate for shifted scan start position
         for (size_t col_idx = 0; col_idx < w; col_idx++) {
             for (size_t row_idx = 0; row_idx < h; row_idx++) {
                 size_t i = (row_idx * w) + col_idx;
-                encoder(i) = 2.0 * M_PI - (col_idx * azimuth_radians);
+                encoder(i) = 2.0 * M_PI - (col_idx * azimuth_radians) + azimuth_offset_rad;
                 azimuth(i) = -azimuth_angles_deg[row_idx] * M_PI / 180.0;
                 altitude(i) = altitude_angles_deg[row_idx] * M_PI / 180.0;
             }
@@ -95,6 +99,16 @@ XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
     return lut;
 }
 
+// Public API - backward compatible (no azimuth offset)
+XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
+                    const mat4d& beam_to_lidar_transform,
+                    const mat4d& transform,
+                    const std::vector<double>& azimuth_angles_deg,
+                    const std::vector<double>& altitude_angles_deg) {
+    return make_xyz_lut_impl(w, h, range_unit, beam_to_lidar_transform, transform,
+                             azimuth_angles_deg, altitude_angles_deg, 0.0);
+}
+
 XYZLut make_xyz_lut(const SensorInfo& sensor, bool use_extrinsics) {
     mat4d transform = sensor.lidar_to_sensor_transform;
     if (use_extrinsics) {
@@ -107,10 +121,19 @@ XYZLut make_xyz_lut(const SensorInfo& sensor, bool use_extrinsics) {
         ext_transform(2, 3) /= RANGE_UNIT;
         transform = ext_transform * sensor.lidar_to_sensor_transform;
     }
-    return make_xyz_lut(
+
+    // Extract lidar_frame_azimuth_offset from sensor config (FW 3.2+ feature)
+    // Convert from millidegrees to radians
+    double azimuth_offset_rad = 0.0;
+    if (sensor.config.lidar_frame_azimuth_offset) {
+        azimuth_offset_rad = sensor.config.lidar_frame_azimuth_offset.value() * M_PI / 180000.0;
+    }
+
+    return make_xyz_lut_impl(
         sensor.format.columns_per_frame, sensor.format.pixels_per_column,
         RANGE_UNIT, sensor.beam_to_lidar_transform, transform,
-        sensor.beam_azimuth_angles, sensor.beam_altitude_angles);
+        sensor.beam_azimuth_angles, sensor.beam_altitude_angles,
+        azimuth_offset_rad);
 }
 
 PointCloudXYZd cartesian(const LidarScan& scan, const XYZLut& lut) {
