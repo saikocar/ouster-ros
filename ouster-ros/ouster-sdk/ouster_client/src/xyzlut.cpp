@@ -109,6 +109,17 @@ XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
                              azimuth_angles_deg, altitude_angles_deg, 0.0);
 }
 
+// Public API with azimuth offset support (FW 3.2+ multi-sensor sync)
+XYZLut make_xyz_lut(size_t w, size_t h, double range_unit,
+                    const mat4d& beam_to_lidar_transform,
+                    const mat4d& transform,
+                    const std::vector<double>& azimuth_angles_deg,
+                    const std::vector<double>& altitude_angles_deg,
+                    double azimuth_offset_rad) {
+    return make_xyz_lut_impl(w, h, range_unit, beam_to_lidar_transform, transform,
+                             azimuth_angles_deg, altitude_angles_deg, azimuth_offset_rad);
+}
+
 XYZLut make_xyz_lut(const SensorInfo& sensor, bool use_extrinsics) {
     mat4d transform = sensor.lidar_to_sensor_transform;
     if (use_extrinsics) {

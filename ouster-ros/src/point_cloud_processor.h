@@ -15,6 +15,7 @@
 // clang-format on
 
 #include <ouster/xyzlut.h>
+#include <ouster/types.h>
 #include "point_cloud_compose.h"
 #include "lidar_packet_handler.h"
 #include "impl/cartesian.h"
@@ -57,11 +58,22 @@ class PointCloudProcessor {
         ouster::sdk::core::mat4d additional_transform =
             apply_lidar_to_sensor_transform ? info.lidar_to_sensor_transform
                                             : ouster::sdk::core::mat4d::Identity();
+        // Extract lidar_frame_azimuth_offset from sensor config (FW 3.2+ multi-sensor sync)
+        // Convert from millidegrees to radians
+        double azimuth_offset_rad = 0.0;
+        if (info.config.lidar_frame_azimuth_offset) {
+            azimuth_offset_rad = info.config.lidar_frame_azimuth_offset.value() * M_PI / 180000.0;
+            std::cerr << "[DEBUG] PointCloudProcessor: lidar_frame_azimuth_offset = "
+                      << info.config.lidar_frame_azimuth_offset.value()
+                      << " millideg, " << (azimuth_offset_rad * 180.0 / M_PI) << " deg" << std::endl;
+        } else {
+            std::cerr << "[DEBUG] PointCloudProcessor: lidar_frame_azimuth_offset NOT SET in SensorInfo" << std::endl;
+        }
         auto xyz_lut = ouster::sdk::core::make_xyz_lut(
             info.format.columns_per_frame, info.format.pixels_per_column,
             ouster::sdk::core::RANGE_UNIT, info.beam_to_lidar_transform,
             additional_transform, info.beam_azimuth_angles,
-            info.beam_altitude_angles);
+            info.beam_altitude_angles, azimuth_offset_rad);
         // The ouster_ros drive currently only uses single precision when it
         // produces the point cloud. So it isn't of a benefit to compute point
         // cloud xyz coordinates using double precision (for the time being).

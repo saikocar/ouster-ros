@@ -278,6 +278,14 @@ void OusterSensor::update_metadata(ouster::sdk::sensor::Client& cli) {
     // TODO: revist when *min_version* is changed
     populate_metadata_defaults(info, LidarMode::UNSPECIFIED);
 
+    // Debug: check if lidar_frame_azimuth_offset is in the parsed SensorInfo
+    if (info.config.lidar_frame_azimuth_offset) {
+        std::cerr << "[AZIMUTH_DEBUG] update_metadata: SensorInfo.config.lidar_frame_azimuth_offset = "
+                  << info.config.lidar_frame_azimuth_offset.value() << std::endl;
+    } else {
+        std::cerr << "[AZIMUTH_DEBUG] update_metadata: SensorInfo.config.lidar_frame_azimuth_offset NOT SET" << std::endl;
+    }
+
     publish_metadata();
     save_metadata();
     metadata_updated(info);
@@ -701,10 +709,13 @@ void OusterSensor::parse_phase_lock_and_offset(SensorConfig& config) {
 
 void OusterSensor::parse_lidar_frame_azimuth_offset(SensorConfig& config) {
     auto azimuth_offset = get_parameter("lidar_frame_azimuth_offset").as_int();
+    std::cerr << "[AZIMUTH_DEBUG] parse_lidar_frame_azimuth_offset: ROS param value = " << azimuth_offset << std::endl;
     if (azimuth_offset < 0) {
+        std::cerr << "[AZIMUTH_DEBUG] lidar_frame_azimuth_offset < 0, not setting in config" << std::endl;
         return;
     }
     config.lidar_frame_azimuth_offset = azimuth_offset;
+    std::cerr << "[AZIMUTH_DEBUG] lidar_frame_azimuth_offset set to config: " << config.lidar_frame_azimuth_offset.value() << std::endl;
 }
 
 void OusterSensor::parse_return_order(SensorConfig& config) {
